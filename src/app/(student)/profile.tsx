@@ -42,14 +42,14 @@ export default function ProfileScreen() {
 
   if (!student) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <ActivityIndicator />
       </View>
     )
   }
 
   return (
-    <ScrollView className="flex-1 bg-white">
+    <ScrollView className="flex-1 bg-[#faf8f4]">
       <View className="px-4 pt-16 pb-4 gap-6">
         <View className="flex-row items-center gap-4">
           <View className="h-16 w-16 rounded-full bg-indigo-100 items-center justify-center">

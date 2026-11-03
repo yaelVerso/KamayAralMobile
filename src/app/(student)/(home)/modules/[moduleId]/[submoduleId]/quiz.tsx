@@ -170,9 +170,17 @@ export default function QuizScreen() {
     router.back()
   }
 
+  // Unlike exit() (used mid-quiz, where the attempt should stay on record as
+  // abandoned), backing out before ever starting shouldn't leave a phantom
+  // "in progress" attempt behind for the teacher/admin to see.
+  async function exitBeforeStart() {
+    if (attemptId) await supabase.from('quiz_attempts').delete().eq('id', attemptId).is('submitted_at', null)
+    router.back()
+  }
+
   if (gate === 'loading') {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <ActivityIndicator />
       </View>
     )
@@ -180,7 +188,7 @@ export default function QuizScreen() {
 
   if (gate === 'not-enabled' || gate === 'already-submitted' || !submodule) {
     return (
-      <View className="flex-1 bg-white items-center justify-center px-6 gap-3">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center px-6 gap-3">
         <Text className="text-lg font-bold text-brand-brown">
           {gate === 'already-submitted' ? 'Quiz already completed' : 'Quiz not available yet'}
         </Text>
@@ -194,7 +202,7 @@ export default function QuizScreen() {
   if (!started) {
     const questionCount = getQuizQuestionCount(submodule)
     return (
-      <View className="flex-1 bg-white items-center justify-center px-6 gap-4">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center px-6 gap-4">
         <Text className="text-5xl">📝</Text>
         <Text className="text-2xl font-bold text-brand-brown text-center">{submodule.title} Quiz</Text>
         <Text className="text-gray-500 text-center max-w-xs">
@@ -203,7 +211,7 @@ export default function QuizScreen() {
         <Pressable onPress={beginQuiz} className="w-full max-w-xs rounded-xl bg-[#FFA93C] py-4 items-center mt-2">
           <Text className="text-white font-bold text-base">Start Quiz</Text>
         </Pressable>
-        <Pressable onPress={exit} className="w-full max-w-xs rounded-xl border border-gray-200 py-4 items-center">
+        <Pressable onPress={exitBeforeStart} className="w-full max-w-xs rounded-xl border border-gray-200 py-4 items-center">
           <Text className="font-bold text-base">Not yet</Text>
         </Pressable>
       </View>
@@ -213,7 +221,7 @@ export default function QuizScreen() {
   if (finished) {
     const percent = totalPoints > 0 ? Math.round((score / totalPoints) * 100) : 100
     return (
-      <ScrollView className="flex-1 bg-white">
+      <ScrollView className="flex-1 bg-[#faf8f4]">
         <Stack.Screen options={{ headerShown: false }} />
         <View className="items-center px-6 py-10 gap-4">
           <Text className="text-6xl">{percent >= 80 ? '🎉' : percent >= 50 ? '🙂' : '💪'}</Text>
@@ -261,7 +269,7 @@ export default function QuizScreen() {
   if (!current) return null
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1 bg-[#faf8f4]">
       <Stack.Screen options={{ headerShown: false }} />
 
       <View className="flex-row items-center gap-3 px-4 pt-14 pb-3">

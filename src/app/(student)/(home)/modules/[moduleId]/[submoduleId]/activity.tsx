@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal } from 'react-native'
+import { View, Text, Pressable, ScrollView, ActivityIndicator, Modal, BackHandler } from 'react-native'
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router'
 import type { ActivityType, SignItem, SubModule } from '@/content/types'
 import { getModuleTreeBySource, type ContentSource } from '@/lib/moduleTree'
@@ -75,6 +75,18 @@ export default function ActivityScreen() {
     return () => { cancelled = true }
   }, [moduleId, submoduleId, source, session?.user.id])
 
+  // Android hardware back press mid-Practice must go through the same
+  // "you'll lose your answers" prompt as the on-screen X button, not
+  // silently exit — mirrors quiz.tsx's BackHandler.
+  useEffect(() => {
+    if (steps.length === 0 || finished) return
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setShowExitConfirm(true)
+      return true
+    })
+    return () => subscription.remove()
+  }, [steps.length, finished])
+
   const current = steps[stepIndex]
   const progress = steps.length > 0 ? (stepIndex / steps.length) * 100 : 0
   const answers = useMemo(() => stepAnswers.flatMap((a) => a ?? []), [stepAnswers])
@@ -123,7 +135,7 @@ export default function ActivityScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <ActivityIndicator />
       </View>
     )
@@ -131,7 +143,7 @@ export default function ActivityScreen() {
 
   if (!submodule) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <Text className="text-gray-500">Content not found.</Text>
       </View>
     )
@@ -139,7 +151,7 @@ export default function ActivityScreen() {
 
   if (submodule.items.length === 0) {
     return (
-      <View className="flex-1 bg-white items-center justify-center px-6 gap-3">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center px-6 gap-3">
         <Text className="text-gray-500">Content not found.</Text>
         <Pressable onPress={exit} className="mt-2 rounded-xl bg-[#0BC2D7] px-6 py-3">
           <Text className="text-white font-bold">Go back</Text>
@@ -151,7 +163,7 @@ export default function ActivityScreen() {
   if (finished) {
     const percent = totalPoints > 0 ? Math.round((score / totalPoints) * 100) : 100
     return (
-      <View className="flex-1 bg-white items-center justify-center px-6 gap-4">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center px-6 gap-4">
         <Stack.Screen options={{ headerShown: false }} />
         <Text className="text-6xl">{percent >= 80 ? '🎉' : percent >= 50 ? '🙂' : '💪'}</Text>
         <Text className="text-2xl font-bold text-brand-brown">Activity complete!</Text>
@@ -170,7 +182,7 @@ export default function ActivityScreen() {
   if (!current) return null
 
   return (
-    <View className="flex-1 bg-white">
+    <View className="flex-1 bg-[#faf8f4]">
       <Stack.Screen options={{ headerShown: false }} />
 
       <View className="flex-row items-center gap-3 px-4 pt-14 pb-3">

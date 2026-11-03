@@ -114,7 +114,7 @@ export default function LearnScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <ActivityIndicator />
       </View>
     )
@@ -122,14 +122,14 @@ export default function LearnScreen() {
 
   if (!submodule || !selectedItem) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <Text className="text-gray-500">Content not found.</Text>
       </View>
     )
   }
 
   return (
-    <ScrollView className="flex-1 bg-white">
+    <ScrollView className="flex-1 bg-[#faf8f4]">
       <Stack.Screen options={{ headerShown: true, title: `${moduleTitle} · ${submodule.shortTitle}` }} />
 
       <View className="px-4 pt-4">

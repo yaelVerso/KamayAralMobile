@@ -61,7 +61,7 @@ export default function ModuleDetailScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <ActivityIndicator />
       </View>
     )
@@ -69,14 +69,14 @@ export default function ModuleDetailScreen() {
 
   if (!mod) {
     return (
-      <View className="flex-1 bg-white items-center justify-center">
+      <View className="flex-1 bg-[#faf8f4] items-center justify-center">
         <Text className="text-gray-500">Module not found.</Text>
       </View>
     )
   }
 
   return (
-    <ScrollView className="flex-1 bg-white">
+    <ScrollView className="flex-1 bg-[#faf8f4]">
       <Stack.Screen options={{ headerShown: true, title: `${mod.icon} ${mod.title}` }} />
       <View className="px-4 pt-4 pb-2">
         <Text className="text-sm text-gray-500">{mod.description}</Text>

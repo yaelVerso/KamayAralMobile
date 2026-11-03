@@ -19,7 +19,7 @@ export default function ForgotPasswordScreen() {
 
   if (sent) {
     return (
-      <View className="flex-1 bg-white justify-center px-6 gap-4 items-center">
+      <View className="flex-1 bg-[#faf8f4] justify-center px-6 gap-4 items-center">
         <Text className="text-xl font-bold text-brand-brown text-center">Check your email</Text>
         <Text className="text-sm text-gray-500 text-center">
           If an account exists for {email}, we&apos;ve sent a reset link. Open it on a browser to set your new password, then come back and log in here.
@@ -32,7 +32,7 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-white">
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-[#faf8f4]">
       <View className="flex-1 justify-center px-6 gap-4">
         <Text className="text-2xl font-black text-brand-brown mb-1">Forgot password</Text>
         <Text className="text-sm text-gray-500 mb-2">

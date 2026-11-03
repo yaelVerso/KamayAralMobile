@@ -19,11 +19,22 @@ interface AdminSignRow {
   accepted_answers: string[]
 }
 
+interface AdminSignVideoRow {
+  id: string
+  sign_id: string
+  video_url: string
+  label: string | null
+}
+
 // A teacher's override replaces the primary video everywhere (Learn,
 // Practice, and Quiz) for their own students — admin's original becomes a
 // Learn-mode-only variation instead of just vanishing, reusing the exact
 // picker UI already built for a teacher's own custom-sign variations.
-function mapSign(row: AdminSignRow, overrideUrl?: string): SignItem {
+// Admin-authored variations (admin_sign_videos) are always additive on top
+// of whichever video ends up primary.
+function mapSign(row: AdminSignRow, variations: AdminSignVideoRow[], overrideUrl?: string): SignItem {
+  const authoredVariations = variations.map((v) => ({ id: v.id, url: v.video_url, label: v.label }))
+
   if (overrideUrl) {
     return {
       id: row.id,
@@ -32,7 +43,7 @@ function mapSign(row: AdminSignRow, overrideUrl?: string): SignItem {
       videoPath: overrideUrl,
       imagePath: row.image_url ?? undefined,
       acceptedAnswers: row.accepted_answers,
-      videoVariations: [{ id: `${row.id}::admin-original`, url: row.video_url, label: null }],
+      videoVariations: [{ id: `${row.id}::admin-original`, url: row.video_url, label: null }, ...authoredVariations],
     }
   }
   return {
@@ -42,7 +53,26 @@ function mapSign(row: AdminSignRow, overrideUrl?: string): SignItem {
     videoPath: row.video_url,
     imagePath: row.image_url ?? undefined,
     acceptedAnswers: row.accepted_answers,
+    videoVariations: authoredVariations.length > 0 ? authoredVariations : undefined,
   }
+}
+
+async function getVariationsBySignId(supabase: SupabaseServerClient, signIds: string[]): Promise<Map<string, AdminSignVideoRow[]>> {
+  const map = new Map<string, AdminSignVideoRow[]>()
+  if (signIds.length === 0) return map
+
+  const { data } = await supabase
+    .from('admin_sign_videos')
+    .select('id, sign_id, video_url, label')
+    .in('sign_id', signIds)
+    .order('order')
+
+  for (const row of data ?? []) {
+    const list = map.get(row.sign_id)
+    if (list) list.push(row)
+    else map.set(row.sign_id, [row])
+  }
+  return map
 }
 
 /** The current user's teacher, if they're a student — null for a teacher/admin viewer, or an unassigned student. */
@@ -85,6 +115,7 @@ export async function getAdminModuleTree(supabase: SupabaseServerClient, moduleI
     .from('admin_modules')
     .select('id, title, description, icon, color, order')
     .eq('id', moduleId)
+    .eq('is_active', true)
     .maybeSingle()
   if (!mod) return null
 
@@ -92,6 +123,7 @@ export async function getAdminModuleTree(supabase: SupabaseServerClient, moduleI
     .from('admin_submodules')
     .select('id, title, short_title, order')
     .eq('module_id', moduleId)
+    .eq('is_active', true)
     .order('order')
 
   const submoduleIds = (submodules ?? []).map((s) => s.id)
@@ -100,17 +132,22 @@ export async function getAdminModuleTree(supabase: SupabaseServerClient, moduleI
         .from('admin_signs')
         .select('id, submodule_id, label, label_fil, video_url, image_url, accepted_answers, order')
         .in('submodule_id', submoduleIds)
+        .eq('is_active', true)
         .order('order')
     : { data: [] }
 
-  const overridesBySignId = await getOverridesBySignId(supabase, (signs ?? []).map((s) => s.id), teacherId)
+  const signIds = (signs ?? []).map((s) => s.id)
+  const [overridesBySignId, variationsBySignId] = await Promise.all([
+    getOverridesBySignId(supabase, signIds, teacherId),
+    getVariationsBySignId(supabase, signIds),
+  ])
 
   const subModules: SubModule[] = (submodules ?? []).map((sm) => ({
     id: sm.id,
     moduleId: mod.id,
     title: sm.title,
     shortTitle: sm.short_title,
-    items: (signs ?? []).filter((s) => s.submodule_id === sm.id).map((s) => mapSign(s, overridesBySignId.get(s.id))),
+    items: (signs ?? []).filter((s) => s.submodule_id === sm.id).map((s) => mapSign(s, variationsBySignId.get(s.id) ?? [], overridesBySignId.get(s.id))),
     activitySequence: DEFAULT_ACTIVITY_SEQUENCE,
   }))
 
@@ -140,6 +177,7 @@ export async function getAllAdminModules(supabase: SupabaseServerClient): Promis
   const { data: modules } = await supabase
     .from('admin_modules')
     .select('id, title, icon')
+    .eq('is_active', true)
     .order('order')
   if (!modules || modules.length === 0) return []
 
@@ -148,6 +186,7 @@ export async function getAllAdminModules(supabase: SupabaseServerClient): Promis
     .from('admin_submodules')
     .select('id, module_id, title')
     .in('module_id', moduleIds)
+    .eq('is_active', true)
     .order('order')
 
   return modules.map((mod) => ({
@@ -170,6 +209,7 @@ export async function getAllAdminModulesWithContent(supabase: SupabaseServerClie
   const { data: modules } = await supabase
     .from('admin_modules')
     .select('id, title, description, icon, color, order')
+    .eq('is_active', true)
     .order('order')
   if (!modules || modules.length === 0) return []
 
@@ -178,6 +218,7 @@ export async function getAllAdminModulesWithContent(supabase: SupabaseServerClie
     .from('admin_submodules')
     .select('id, module_id, title, short_title, order')
     .in('module_id', moduleIds)
+    .eq('is_active', true)
     .order('order')
 
   const submoduleIds = (submodules ?? []).map((s) => s.id)
@@ -186,10 +227,15 @@ export async function getAllAdminModulesWithContent(supabase: SupabaseServerClie
         .from('admin_signs')
         .select('id, submodule_id, label, label_fil, video_url, image_url, accepted_answers, order')
         .in('submodule_id', submoduleIds)
+        .eq('is_active', true)
         .order('order')
     : { data: [] }
 
-  const overridesBySignId = await getOverridesBySignId(supabase, (signs ?? []).map((s) => s.id), teacherId)
+  const signIds = (signs ?? []).map((s) => s.id)
+  const [overridesBySignId, variationsBySignId] = await Promise.all([
+    getOverridesBySignId(supabase, signIds, teacherId),
+    getVariationsBySignId(supabase, signIds),
+  ])
 
   return modules.map((mod) => ({
     id: mod.id,
@@ -205,7 +251,7 @@ export async function getAllAdminModulesWithContent(supabase: SupabaseServerClie
         moduleId: mod.id,
         title: sm.title,
         shortTitle: sm.short_title,
-        items: (signs ?? []).filter((s) => s.submodule_id === sm.id).map((s) => mapSign(s, overridesBySignId.get(s.id))),
+        items: (signs ?? []).filter((s) => s.submodule_id === sm.id).map((s) => mapSign(s, variationsBySignId.get(s.id) ?? [], overridesBySignId.get(s.id))),
         activitySequence: DEFAULT_ACTIVITY_SEQUENCE,
       })),
   }))

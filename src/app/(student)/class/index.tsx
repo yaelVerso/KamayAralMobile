@@ -60,7 +60,7 @@ export default function ClassScreen() {
   }, [session?.user.id])
 
   return (
-    <ScrollView className="flex-1 bg-white">
+    <ScrollView className="flex-1 bg-[#faf8f4]">
       <View className="px-4 pt-14 pb-4">
         <Text className="text-2xl font-black text-brand-brown">Class</Text>
         <Text className="text-sm text-gray-500">Extra modules from your teacher.</Text>
