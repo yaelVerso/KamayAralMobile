@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native'
+import { useFocusEffect } from 'expo-router'
 import { getAssignedCustomModules } from '@/lib/queries/customContent'
 import { getAllAdminModulesWithContent, getTeacherIdForStudent } from '@/lib/queries/adminContent'
 import { useAuth } from '@/lib/auth-context'
@@ -26,52 +27,58 @@ export default function ProgressScreen() {
   const [attempts, setAttempts] = useState<AttemptRow[]>([])
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      const userId = session?.user.id
-      if (!userId) return
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false
+      async function load() {
+        const userId = session?.user.id
+        if (!userId) return
 
-      const teacherId = await getTeacherIdForStudent(supabase, userId)
-      const [{ data: learnRows }, { data: attemptRows }, customModules, adminModules] = await Promise.all([
-        supabase.from('learn_progress').select('module_id, item_id').eq('student_id', userId),
-        supabase
-          .from('quiz_attempts')
-          .select('submodule_id, score, total, submitted_at')
-          .eq('student_id', userId)
-          .eq('is_active', true)
-          .not('submitted_at', 'is', null),
-        getAssignedCustomModules(supabase),
-        getAllAdminModulesWithContent(supabase, teacherId),
-      ])
-      if (cancelled) return
+        const teacherId = await getTeacherIdForStudent(supabase, userId)
+        const [{ data: learnRows }, { data: attemptRows }, customModules, adminModules] = await Promise.all([
+          supabase.from('learn_progress').select('module_id, item_id').eq('student_id', userId),
+          supabase
+            .from('quiz_attempts')
+            .select('submodule_id, score, total, submitted_at')
+            .eq('student_id', userId)
+            .eq('is_active', true)
+            .not('submitted_at', 'is', null),
+          getAssignedCustomModules(supabase),
+          getAllAdminModulesWithContent(supabase, teacherId),
+        ])
+        if (cancelled) return
 
-      function moduleProgress(moduleId: string, totalItems: number): number {
-        if (totalItems === 0) return 0
-        const viewed = learnRows?.filter((r) => r.module_id === moduleId).length ?? 0
-        return Math.round((viewed / totalItems) * 100)
-      }
-
-      function buildSection(mod: { id: string; title: string; icon: string; subModules: { id: string; title: string; items: unknown[] }[] }): SectionData {
-        const totalItems = mod.subModules.reduce((sum, sm) => sum + sm.items.length, 0)
-        return {
-          id: mod.id,
-          title: mod.title,
-          icon: mod.icon,
-          percent: moduleProgress(mod.id, totalItems),
-          subModules: mod.subModules.map((sm) => ({ id: sm.id, title: sm.title })),
+        // A deleted sign's old learn_progress row never goes away, so without
+        // checking it against currentItemIds, viewed (and this percent) could
+        // exceed 100% once a viewed sign is removed from the module.
+        function moduleProgress(moduleId: string, currentItemIds: Set<string>, totalItems: number): number {
+          if (totalItems === 0) return 0
+          const viewed = learnRows?.filter((r) => r.module_id === moduleId && currentItemIds.has(r.item_id)).length ?? 0
+          return Math.round((viewed / totalItems) * 100)
         }
-      }
 
-      setAttempts(attemptRows ?? [])
-      setSections([
-        ...customModules.filter((m) => m.subModules.length > 0).map(buildSection),
-        ...adminModules.filter((m) => m.subModules.length > 0).map(buildSection),
-      ])
-    }
-    load()
-    return () => { cancelled = true }
-  }, [session?.user.id])
+        function buildSection(mod: { id: string; title: string; icon: string; subModules: { id: string; title: string; items: { id: string }[] }[] }): SectionData {
+          const totalItems = mod.subModules.reduce((sum, sm) => sum + sm.items.length, 0)
+          const currentItemIds = new Set(mod.subModules.flatMap((sm) => sm.items.map((item) => item.id)))
+          return {
+            id: mod.id,
+            title: mod.title,
+            icon: mod.icon,
+            percent: moduleProgress(mod.id, currentItemIds, totalItems),
+            subModules: mod.subModules.map((sm) => ({ id: sm.id, title: sm.title })),
+          }
+        }
+
+        setAttempts(attemptRows ?? [])
+        setSections([
+          ...customModules.filter((m) => m.subModules.length > 0).map(buildSection),
+          ...adminModules.filter((m) => m.subModules.length > 0).map(buildSection),
+        ])
+      }
+      load()
+      return () => { cancelled = true }
+    }, [session?.user.id]),
+  )
 
   function attemptFor(submoduleId: string) {
     return attempts.find((a) => a.submodule_id === submoduleId)

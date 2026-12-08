@@ -3,6 +3,7 @@ import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-nati
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
 import ChangePasswordForm from '@/components/shared/ChangePasswordForm'
+import TermsPrivacyViewer from '@/components/shared/TermsPrivacyViewer'
 
 interface StudentInfo {
   full_name: string | null
@@ -81,6 +82,11 @@ export default function ProfileScreen() {
           <View className="rounded-xl border border-gray-200 p-4">
             <ChangePasswordForm />
           </View>
+        </View>
+
+        <View>
+          <Text className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">Legal</Text>
+          <TermsPrivacyViewer />
         </View>
 
         <Pressable onPress={signOut} className="rounded-xl bg-[#E14E4E] py-3.5 items-center mt-2">

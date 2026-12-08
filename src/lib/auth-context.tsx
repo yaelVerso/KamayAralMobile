@@ -7,6 +7,7 @@ import { formatLockoutDuration } from './loginLockout'
 interface AuthContextValue {
   session: Session | null
   loading: boolean
+  retry: () => void
   signIn: (identifier: string, password: string) => Promise<{ error?: string }>
   signOut: () => Promise<void>
 }
@@ -19,11 +20,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
 
+  function checkSession() {
+    setLoading(true)
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setSession(data.session))
+      // a network failure here used to leave `loading` stuck true forever,
+      // which the layouts render as a permanent blank screen — retry() exists
+      // so the offline screen's reload button has something to re-run
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setLoading(false)
-    })
+    checkSession()
     const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession)
     })
@@ -70,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, loading, signIn, signOut }}>
+    <AuthContext.Provider value={{ session, loading, retry: checkSession, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   )

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useRouter, useFocusEffect } from 'expo-router'
 import { getAssignedCustomModules } from '@/lib/queries/customContent'
 import { useAuth } from '@/lib/auth-context'
 import { supabase } from '@/lib/supabase'
@@ -25,39 +25,45 @@ export default function ClassScreen() {
   const router = useRouter()
   const [cards, setCards] = useState<ClassCardData[] | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      const userId = session?.user.id
-      if (!userId) return
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false
+      async function load() {
+        const userId = session?.user.id
+        if (!userId) return
 
-      const [modules, { data: learnRows }] = await Promise.all([
-        getAssignedCustomModules(supabase),
-        supabase.from('learn_progress').select('module_id, item_id').eq('student_id', userId),
-      ])
-      if (cancelled) return
+        const [modules, { data: learnRows }] = await Promise.all([
+          getAssignedCustomModules(supabase),
+          supabase.from('learn_progress').select('module_id, item_id').eq('student_id', userId),
+        ])
+        if (cancelled) return
 
-      function moduleProgress(moduleId: string, totalItems: number): number {
-        if (totalItems === 0) return 0
-        const viewed = learnRows?.filter((r) => r.module_id === moduleId).length ?? 0
-        return Math.round((viewed / totalItems) * 100)
-      }
-
-      setCards(modules.map((mod) => {
-        const totalItems = mod.subModules.reduce((sum, sm) => sum + sm.items.length, 0)
-        return {
-          id: mod.id,
-          title: mod.title,
-          icon: mod.icon,
-          color: mod.color,
-          sectionCount: mod.subModules.length,
-          percent: moduleProgress(mod.id, totalItems),
+        // A deleted sign's old learn_progress row never goes away, so without
+        // checking it against currentItemIds, viewed (and this percent) could
+        // exceed 100% once a viewed sign is removed from the module.
+        function moduleProgress(moduleId: string, currentItemIds: Set<string>, totalItems: number): number {
+          if (totalItems === 0) return 0
+          const viewed = learnRows?.filter((r) => r.module_id === moduleId && currentItemIds.has(r.item_id)).length ?? 0
+          return Math.round((viewed / totalItems) * 100)
         }
-      }))
-    }
-    load()
-    return () => { cancelled = true }
-  }, [session?.user.id])
+
+        setCards(modules.map((mod) => {
+          const totalItems = mod.subModules.reduce((sum, sm) => sum + sm.items.length, 0)
+          const currentItemIds = new Set(mod.subModules.flatMap((sm) => sm.items.map((item) => item.id)))
+          return {
+            id: mod.id,
+            title: mod.title,
+            icon: mod.icon,
+            color: mod.color,
+            sectionCount: mod.subModules.length,
+            percent: moduleProgress(mod.id, currentItemIds, totalItems),
+          }
+        }))
+      }
+      load()
+      return () => { cancelled = true }
+    }, [session?.user.id]),
+  )
 
   return (
     <ScrollView className="flex-1 bg-[#faf8f4]">

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useRouter, useFocusEffect } from 'expo-router'
 import type { Module } from '@/content/types'
 import { getAllAdminModulesWithContent, getTeacherIdForStudent } from '@/lib/queries/adminContent'
 import { useAuth } from '@/lib/auth-context'
@@ -28,44 +28,52 @@ export default function DashboardScreen() {
   const [error, setError] = useState<string | null>(null)
   const [studentName, setStudentName] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    async function load() {
-      try {
-        const userId = session?.user.id
-        if (!userId) return
+  // refetches every time this tab regains focus (not just on mount) so a module an
+  // admin just created/changed shows up without the student having to relaunch the app
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false
+      async function load() {
+        try {
+          const userId = session?.user.id
+          if (!userId) return
 
-        const [{ data: studentRow }, { data: learnRows }, teacherId] = await Promise.all([
-          supabase.from('students').select('first_name, full_name').eq('id', userId).single(),
-          supabase.from('learn_progress').select('module_id, item_id').eq('student_id', userId),
-          getTeacherIdForStudent(supabase, userId),
-        ])
-        if (cancelled) return
-        setStudentName(studentRow?.first_name ?? studentRow?.full_name ?? null)
+          const [{ data: studentRow }, { data: learnRows }, teacherId] = await Promise.all([
+            supabase.from('students').select('first_name, full_name').eq('id', userId).single(),
+            supabase.from('learn_progress').select('module_id, item_id').eq('student_id', userId),
+            getTeacherIdForStudent(supabase, userId),
+          ])
+          if (cancelled) return
+          setStudentName(studentRow?.first_name ?? studentRow?.full_name ?? null)
 
-        function moduleProgress(moduleId: string, totalItems: number): number {
-          if (totalItems === 0) return 0
-          const viewed = learnRows?.filter((r) => r.module_id === moduleId).length ?? 0
-          return Math.round((viewed / totalItems) * 100)
+          // A deleted sign's old learn_progress row never goes away, so without
+          // checking it against currentItemIds, viewed (and this percent) could
+          // exceed 100% once a viewed sign is removed from the module.
+          function moduleProgress(moduleId: string, currentItemIds: Set<string>, totalItems: number): number {
+            if (totalItems === 0) return 0
+            const viewed = learnRows?.filter((r) => r.module_id === moduleId && currentItemIds.has(r.item_id)).length ?? 0
+            return Math.round((viewed / totalItems) * 100)
+          }
+
+          const adminModules = await getAllAdminModulesWithContent(supabase, teacherId)
+          if (cancelled) return
+          setCards(
+            adminModules
+              .filter((m) => m.subModules.length > 0)
+              .map((m) => {
+                const totalItems = m.subModules.reduce((sum, sm) => sum + sm.items.length, 0)
+                const currentItemIds = new Set(m.subModules.flatMap((sm) => sm.items.map((item) => item.id)))
+                return toCardData(m, moduleProgress(m.id, currentItemIds, totalItems), 'admin')
+              }),
+          )
+        } catch {
+          if (!cancelled) setError('Could not load modules. Pull down to try again.')
         }
-
-        const adminModules = await getAllAdminModulesWithContent(supabase, teacherId)
-        if (cancelled) return
-        setCards(
-          adminModules
-            .filter((m) => m.subModules.length > 0)
-            .map((m) => {
-              const totalItems = m.subModules.reduce((sum, sm) => sum + sm.items.length, 0)
-              return toCardData(m, moduleProgress(m.id, totalItems), 'admin')
-            }),
-        )
-      } catch {
-        if (!cancelled) setError('Could not load modules. Pull down to try again.')
       }
-    }
-    load()
-    return () => { cancelled = true }
-  }, [session?.user.id])
+      load()
+      return () => { cancelled = true }
+    }, [session?.user.id]),
+  )
 
   return (
     <ScrollView className="flex-1 bg-[#faf8f4]">

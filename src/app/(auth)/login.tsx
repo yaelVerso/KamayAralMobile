@@ -65,7 +65,7 @@ export default function LoginScreen() {
                 className="absolute right-4"
                 hitSlop={8}
               >
-                <Ionicons name={showPassword ? 'eye-off' : 'eye'} size={20} color="#9ca3af" />
+                <Ionicons name={showPassword ? 'eye' : 'eye-off'} size={20} color="#9ca3af" />
               </Pressable>
             </View>
           </View>

@@ -63,7 +63,7 @@ export default function ChangePasswordForm() {
             className="border border-gray-300 rounded-xl px-4 py-3 pr-12 text-base"
           />
           <Pressable onPress={() => setShowPass((p) => !p)} className="absolute right-4" hitSlop={8}>
-            <Ionicons name={showPass ? 'eye-off' : 'eye'} size={20} color="#9ca3af" />
+            <Ionicons name={showPass ? 'eye' : 'eye-off'} size={20} color="#9ca3af" />
           </Pressable>
         </View>
       </View>

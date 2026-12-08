@@ -15,7 +15,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.KamayAralmobile"
+      "package": "com.kamayaral.app"
     },
     "web": {
       "output": "static",

@@ -1,4 +1,4 @@
-import { Platform } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 import { createClient } from '@supabase/supabase-js'
 
@@ -36,3 +36,15 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: false,
   },
 })
+
+// supabase-js's refresh timer is a JS setTimeout chain, which React Native
+// pauses while the app is backgrounded — it can miss a scheduled refresh
+// during a long background stretch. Supabase's own React Native guidance is
+// to pause/resume the timer explicitly around app foreground state, instead
+// of relying on it to keep ticking in the background.
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh()
+    else supabase.auth.stopAutoRefresh()
+  })
+}
